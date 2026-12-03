@@ -1,0 +1,157 @@
+{
+  "_comment": "RAG 문서에 들어가는 상품 프로필. cacaoPercent/sugarFree/containsNuts는 검색 전 SQL 필터에 쓰이고, description/tags는 임베딩 문장에 들어간다. 상품명에서 바로 확인되는 사실 외의 설명은 needsCheck=true로 표시했으니 실제 상품과 대조해 확인할 것.",
+  "profiles": [
+    {
+      "productId": "choc_lotte_abc_565",
+      "aliases": ["ABC", "에이비씨"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": false,
+      "tags": ["밀크초콜릿", "대용량", "나눠 먹기"],
+      "description": "알파벳 모양의 한입 밀크초콜릿을 대용량으로 담은 제품",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_kinder_t4_50",
+      "aliases": ["킨더"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": false,
+      "tags": ["밀크초콜릿", "우유맛", "아이 간식", "소용량"],
+      "description": "우유 크림이 들어간 부드러운 밀크초콜릿 바",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_ferrero_rocher_t8_heart",
+      "aliases": ["페레로", "페레로로쉐", "로쉐"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": true,
+      "tags": ["헤이즐넛", "견과류", "선물용", "하트 포장"],
+      "description": "통헤이즐넛과 바삭한 웨이퍼를 초콜릿으로 감싼 제품, 하트 모양 선물 포장",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_lotte_dream_cacao_82",
+      "aliases": ["드림카카오", "드림 카카오"],
+      "cacaoPercent": 82, "sugarFree": false, "containsNuts": false,
+      "tags": ["다크초콜릿", "고카카오", "쌉싸름함", "단맛 적음"],
+      "description": "카카오 82%의 진하고 쌉싸름한 다크초콜릿, GABA 함유",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_mms_fun_milk_230",
+      "aliases": ["엠앤엠즈", "엠엔엠", "m&m"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": false,
+      "tags": ["밀크초콜릿", "알록달록", "개별 소포장", "파티"],
+      "description": "색색의 설탕 코팅을 입힌 밀크초콜릿 알갱이를 작은 봉지로 나눠 담은 제품",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_lindt_excellence_dark_70",
+      "aliases": ["린트", "린트 엑설런스", "엑설런스", "린트 다크"],
+      "cacaoPercent": 70, "sugarFree": false, "containsNuts": false,
+      "tags": ["다크초콜릿", "고카카오", "진한 맛", "쌉싸름함"],
+      "description": "카카오 70%의 진한 맛 다크초콜릿 판형 제품",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_lotte_almond_ball_46",
+      "aliases": ["아몬드 초코볼", "아몬드초코볼"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": true,
+      "tags": ["아몬드", "견과류", "고소함", "소용량"],
+      "description": "통아몬드를 초콜릿으로 감싼 한입 볼",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_snickers_minis_1020",
+      "aliases": ["스니커즈"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": true,
+      "tags": ["땅콩", "견과류", "카라멜", "대용량", "개별 포장"],
+      "description": "땅콩, 카라멜, 누가를 초콜릿으로 감싼 미니 바를 대용량으로 담은 제품",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_whittakers_peanut_180",
+      "aliases": ["휘태커스"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": true,
+      "tags": ["땅콩", "견과류", "밀크초콜릿", "고소함"],
+      "description": "땅콩이 들어간 밀크초콜릿 미니 슬랩",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_maltesers_bucket_465",
+      "aliases": ["몰티져스", "몰티저스"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": false,
+      "tags": ["몰트", "바삭함", "가벼운 식감", "대용량"],
+      "description": "가볍고 바삭한 몰트 볼을 밀크초콜릿으로 감싼 제품, 대용량 버킷",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_lotte_gana_mild_175",
+      "aliases": ["가나", "가나마일드"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": false,
+      "tags": ["밀크초콜릿", "부드러움", "순한 맛", "개별 포장"],
+      "description": "부드럽고 순한 맛의 미니 밀크초콜릿",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_hershey_kisses_cookie_146",
+      "aliases": ["키세스", "허쉬"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": false,
+      "tags": ["쿠키앤크림", "화이트초콜릿", "달콤함"],
+      "description": "쿠키 조각이 들어간 쿠키앤크림 맛 키세스 초콜릿",
+      "needsCheck": true
+    },
+    {
+      "productId": "choc_milka_yogurt_100",
+      "aliases": ["밀카"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": false,
+      "tags": ["요거트", "새콤달콤", "밀크초콜릿"],
+      "description": "요거트 크림이 들어간 알프스 밀크초콜릿",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_lotte_zero_crunch_140",
+      "aliases": ["제로", "제로 크런치", "크런치 초코볼"],
+      "cacaoPercent": null, "sugarFree": true, "containsNuts": false,
+      "tags": ["무설탕", "제로슈거", "크런치", "다이어트 간식"],
+      "description": "설탕을 넣지 않은 제로 초콜릿 크런치 볼",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_ritter_cornflakes_100",
+      "aliases": ["리터", "리터스포트", "콘플레이크"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": false,
+      "tags": ["콘플레이크", "바삭함", "밀크초콜릿"],
+      "description": "바삭한 콘플레이크가 들어간 정사각형 밀크초콜릿",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_lindt_swiss_thin_milk_125",
+      "aliases": ["린트", "스위스씬", "스위스 씬", "린트 밀크"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": false,
+      "tags": ["밀크초콜릿", "얇은 초콜릿", "고급", "선물용"],
+      "description": "얇게 만든 스위스 밀크초콜릿, 고급스러운 선물용",
+      "needsCheck": true
+    },
+    {
+      "productId": "choc_lotte_stone_age_90",
+      "aliases": ["석기시대"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": false,
+      "tags": ["돌 모양", "추억의 과자"],
+      "description": "돌멩이 모양의 초콜릿 과자",
+      "needsCheck": true
+    },
+    {
+      "productId": "choc_haitai_earlcho_animal_52",
+      "aliases": ["얼초", "얼려먹는 초코"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": false,
+      "tags": ["만들기 키트", "아이 체험", "동물 그리기"],
+      "description": "초콜릿을 녹여 동물 그림을 그리고 굳혀 먹는 만들기 키트",
+      "needsCheck": false
+    },
+    {
+      "productId": "choc_goldensea_seashell_125",
+      "aliases": ["씨쉘", "골든씨"],
+      "cacaoPercent": null, "sugarFree": false, "containsNuts": false,
+      "tags": ["조개 모양", "선물용", "마블 초콜릿"],
+      "description": "조개와 해마 모양의 마블 초콜릿",
+      "needsCheck": true
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.ksp)
     id("com.google.gms.google-services")
     id("kotlin-parcelize")
 }
@@ -43,6 +44,12 @@ android {
 
 dependencies {
     implementation(libs.mediapipe.tasks.genai)
+
+    // 온디바이스 RAG: EmbeddingGemma(MediaPipe TextEmbedder) + Room 벡터 저장
+    implementation(libs.mediapipe.tasks.text)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
 
     implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
 

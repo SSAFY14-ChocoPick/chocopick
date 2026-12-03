@@ -104,6 +104,24 @@ class RagLogicTest {
         assertEquals(2, r2.text.lines().size)
     }
 
+    @Test fun `SQL로 처리한 조건 문구는 임베딩 문장에서 뺀다`() {
+        val r = QueryRouter.route("5천원 이하로 달지 않은 거 있어?") as Route.Rag
+        assertEquals(5000, r.constraints.maxPrice)
+        assertFalse(r.query.contains("5천원"))
+        assertTrue(r.query.contains("달지 않은"))
+        assertEquals("5천원 이하로 달지 않은 거 있어?", r.original)
+        assertFalse(r.generic)
+    }
+
+    @Test fun `특징 없는 추천은 generic`() {
+        assertTrue((QueryRouter.route("원하는 거 추천해줘") as Route.Rag).generic)
+        val allergy = QueryRouter.route("땅콩 알레르기 있는데 먹을 만한 거 추천해줘") as Route.Rag
+        assertTrue(allergy.constraints.excludeNuts)
+        assertTrue(allergy.generic)
+        assertFalse((QueryRouter.route("여자친구 선물로 초콜릿 추천해줘") as Route.Rag).generic)
+        assertFalse((QueryRouter.route("치즈케이크 있어?") as Route.Rag).generic)
+    }
+
     @Test fun `상품을 지목한 설명 질문은 그 상품으로 고정`() {
         val r = QueryRouter.route("페레로로쉐 맛 어때?") as Route.Rag
         assertEquals(listOf("choc_ferrero_rocher_t8_heart"), r.pinnedIds)

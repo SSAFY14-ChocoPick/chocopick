@@ -6,9 +6,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ssafy.chocopick.ai.rag.Embedder
 import com.ssafy.chocopick.ai.rag.ProductCatalog
-import com.ssafy.chocopick.ai.rag.QueryConstraints
 import com.ssafy.chocopick.ai.rag.RagIndexer
 import com.ssafy.chocopick.ai.rag.Retriever
+import com.ssafy.chocopick.ai.router.QueryRouter
+import com.ssafy.chocopick.ai.router.Route
 import com.ssafy.chocopick.data.source.local.rag.RagDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -52,13 +53,22 @@ class RagEvalTest {
         Case("카라멜 들어간 거", setOf("choc_snickers_minis_1020")),
         Case("우유맛 진한 초콜릿", setOf("choc_kinder_t4_50", "choc_lotte_gana_mild_175")),
         Case("파티할 때 알록달록한 거", setOf("choc_mms_fun_milk_230")),
+        // 조건(SQL 필터)이 붙은 질문: 앱과 같이 라우터를 거쳐 조건 문구를 빼고 검색
+        Case("5천원 이하로 달지 않은 거 있어?", setOf("choc_lotte_zero_crunch_140", "choc_lotte_dream_cacao_82")),
+        Case("만원 이하 선물용", setOf("choc_ferrero_rocher_t8_heart")),
+        Case("견과류 빼고 바삭한 거", setOf("choc_maltesers_bucket_465", "choc_ritter_cornflakes_100", "choc_lotte_zero_crunch_140")),
     )
 
     /** 매장에 없는 것: 1등 점수가 낮게 나와야 한다 */
     private val unanswerable = listOf(
         "치즈케이크 있어?", "아메리카노 한 잔 주세요", "딸기 마카롱 추천", "환불은 어떻게 해요?",
         "오늘 날씨 어때", "민트초코 아이스크림", "생일 케이크 예약", "와인이랑 어울리는 치즈",
+        "5천원 이하 치즈케이크", "만원 이하 커피 원두",
     )
+
+    /** 앱과 같은 경로: 라우터가 조건을 뽑고 조건 문구를 뺀 문장으로 검색 */
+    private suspend fun search(retriever: Retriever, q: String) =
+        (QueryRouter.route(q) as Route.Rag).let { retriever.search(it.query, it.constraints) }
 
     @Test
     fun evaluate() = runBlocking {
@@ -75,7 +85,7 @@ class RagEvalTest {
         var hits = 0
         val goldTop1 = mutableListOf<Float>()
         for (c in answerable) {
-            val res = retriever.search(c.query, QueryConstraints())
+            val res = search(retriever, c.query)
             val hit = res.any { it.doc.productId in c.gold }
             if (hit) hits++
             goldTop1 += res.first().score
@@ -83,7 +93,7 @@ class RagEvalTest {
                     res.joinToString { "${it.doc.name}(${"%.3f".format(it.score)})" })
         }
         val noneTop1 = unanswerable.map { q ->
-            retriever.search(q, QueryConstraints()).first().score.also {
+            search(retriever, q).first().score.also {
                 Log.i(TAG, "∅ $q → top1=${"%.3f".format(it)}")
             }
         }
@@ -92,7 +102,12 @@ class RagEvalTest {
         Log.i(TAG, "Recall@3 = ${"%.2f".format(recall)} ($hits/${answerable.size})")
         Log.i(TAG, "정답 질문 1등 점수: min=${"%.3f".format(goldTop1.min())} 중앙=${"%.3f".format(goldTop1.sorted()[goldTop1.size / 2])}")
         Log.i(TAG, "무응답 질문 1등 점수: max=${"%.3f".format(noneTop1.max())} 중앙=${"%.3f".format(noneTop1.sorted()[noneTop1.size / 2])}")
-        Log.i(TAG, "현재 MIN_SCORE=${Retriever.MIN_SCORE} → 무응답 max 와 정답 min 사이로 조정")
+        for (t in listOf(0.20f, 0.22f, 0.25f, 0.28f, 0.30f, 0.33f, 0.35f)) {
+            val wrongReject = goldTop1.count { it < t }
+            val wrongAccept = noneTop1.count { it >= t }
+            Log.i(TAG, "기준값 $t → 정답 거절 $wrongReject + 무응답 통과 $wrongAccept = ${wrongReject + wrongAccept}")
+        }
+        Log.i(TAG, "현재 MIN_SCORE=${Retriever.MIN_SCORE}")
 
         embedder.close()
         db.close()

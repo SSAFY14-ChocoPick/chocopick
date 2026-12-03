@@ -134,16 +134,21 @@ object ChatEngine {
     }
 
     /** 상품 이름/가격/별점은 모델이 아니라 DB 값을 그대로 출력 */
-    private fun format(top: List<ScoredDoc>, reason: String?, allergyAsked: Boolean): String = buildString {
-        appendLine("추천 상품")
-        top.forEachIndexed { i, s ->
-            append("${i + 1}. ${s.doc.name} · ${"%,d".format(s.doc.price)}원")
-            if (s.doc.reviewCount > 0) append(" · ★${"%.1f".format(s.doc.avgRating)}")
-            appendLine()
+    private fun format(top: List<ScoredDoc>, reason: String?, allergyAsked: Boolean): String {
+        val list = buildString {
+            append("추천 상품")
+            top.forEachIndexed { i, s ->
+                append("\n${i + 1}. ${s.doc.name} · ${"%,d".format(s.doc.price)}원")
+                if (s.doc.reviewCount > 0) append(" · ★${"%.1f".format(s.doc.avgRating)}")
+            }
         }
-        if (!reason.isNullOrBlank()) append("\n").append(reason)
-        if (allergyAsked) append("\n\n※ 알레르기가 있다면 포장의 원재료 표시를 꼭 확인해 주세요.")
-    }.trimEnd()
+        // 이유가 비면(가격/알레르기 문장이 모두 걸러진 경우) 빈 줄이 겹치지 않도록 있는 것만 잇는다
+        return listOfNotNull(
+            list,
+            reason?.takeIf { it.isNotBlank() },
+            "※ 알레르기가 있다면 포장의 원재료 표시를 꼭 확인해 주세요.".takeIf { allergyAsked },
+        ).joinToString("\n\n")
+    }
 
     /** 화면을 떠날 때 메모리 해제 (두 모델 합계 약 800MB). 생성 중이면 끝난 뒤 닫힌다 */
     fun close() {

@@ -48,11 +48,33 @@ object QueryRouter {
         Regex("3번|세번째|셋째") to 2,
     )
 
+    /** 할 수 있는 일 안내 (인사, 도움말, 범위 밖 질문에 공통) */
+    const val CAPABILITIES =
+        "초콜릿 추천, 가격, 매장 위치를 물어보세요.\n예) 선물용 초콜릿 추천해줘 · 린트 얼마야? · 강남점 주소"
+
+    /**
+     * 인사/감사/작별/도움말: 닫힌 집합이고 데이터에서 찾을 정보가 없으므로 고정 문장으로 답한다.
+     * 근거 문서 없이 1B 모델에게 잡담을 맡기면 없는 행사나 상품을 지어낼 수 있다.
+     * 순서가 우선순위 ("안녕히 가세요"는 인사보다 작별이 먼저).
+     */
+    private val SMALL_TALK = listOf(
+        Regex("안녕히|잘가|잘있어|바이|bye|다음에또|또올게") to "이용해 주셔서 감사해요. 다음에 또 만나요 👋",
+        Regex("고마워|고맙|감사|thank|땡큐|ㄱㅅ") to "도움이 됐다니 다행이에요 😊 더 궁금한 게 있으면 물어보세요.",
+        Regex("뭐할수있|뭘할수있|무엇을할수|도움말|사용법|help|누구야|너는누구|넌누구") to "저는 ChocoPick 상품과 매장을 안내하는 챗봇이에요.\n$CAPABILITIES",
+        Regex("안녕|하이|헬로|hello|hi|hey|반가워|반갑|ㅎㅇ|좋은아침") to "안녕하세요! ChocoPick 챗봇이에요 😊\n$CAPABILITIES",
+    )
+    /** 인사말을 지우고 이것만 남으면 '인사뿐인 메시지' */
+    private val SMALL_TALK_REST = Regex("요|세요|해요|합니다|니다|님|챗봇|초코픽|chocopick|[ㅎㅋㅠㅜ^~!?.,]")
+
     /**
      * @param lastRecommendedIds 직전 답변에서 추천한 상품 (이어지는 질문 "그거 얼마야?" 처리용)
      */
     fun route(input: String, lastRecommendedIds: List<String> = emptyList()): Route {
         val q = input.lowercase().replace(Regex("\\s+"), "")
+
+        // 0) 인사/감사/작별/도움말만 있는 메시지 → 고정 문장 ("안녕! 선물 추천해줘"처럼 요청이 섞이면 요청으로 간다)
+        smallTalkReply(q)?.let { return Route.Direct(it) }
+
         val constraints = QueryConstraints.parse(input)
         val wantsRecommend = RECOMMEND.containsMatchIn(q)
 
@@ -88,6 +110,14 @@ object QueryRouter {
         // 7) 나머지: 추천/설명 → RAG (SQL로 처리한 조건 문구는 임베딩에서 뺀다)
         val semantic = QueryConstraints.stripHandled(input).ifBlank { input }
         return Route.Rag(semantic, constraints, original = input, generic = isGeneric(semantic))
+    }
+
+    internal fun smallTalkReply(noSpaceLower: String): String? {
+        val hit = SMALL_TALK.firstOrNull { (re, _) -> re.containsMatchIn(noSpaceLower) } ?: return null
+        var rest = noSpaceLower
+        SMALL_TALK.forEach { (re, _) -> rest = rest.replace(re, "") }
+        rest = rest.replace(SMALL_TALK_REST, "")
+        return if (rest.length < 2) hit.second else null
     }
 
     internal fun isGeneric(semanticQuery: String): Boolean =

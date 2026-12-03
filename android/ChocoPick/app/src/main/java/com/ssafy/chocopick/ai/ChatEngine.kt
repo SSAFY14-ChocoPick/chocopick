@@ -119,7 +119,8 @@ object ChatEngine {
             else -> results.filter { it.score >= Retriever.MIN_SCORE }
         }
         if (top.isEmpty()) {
-            return Reply("관련된 상품을 찾지 못했어요. 매장에 문의해 주세요.")
+            // 범위 밖 질문("오늘 날씨 어때", "치즈케이크 있어?")은 거절만 하지 않고 할 수 있는 일을 안내
+            return Reply("찾는 상품이 없어요. 저는 초콜릿 상품과 매장 안내를 도와드려요.\n${QueryRouter.CAPABILITIES}")
         }
 
         lastRecommendedIds = top.map { it.doc.productId }

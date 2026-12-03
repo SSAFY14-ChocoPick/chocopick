@@ -122,6 +122,24 @@ class RagLogicTest {
         assertFalse((QueryRouter.route("치즈케이크 있어?") as Route.Rag).generic)
     }
 
+    @Test fun `인사 감사 작별 도움말은 고정 문장`() {
+        fun direct(q: String) = (QueryRouter.route(q) as Route.Direct).text
+        assertTrue(direct("hello").startsWith("안녕하세요"))
+        assertTrue(direct("안녕하세요~").startsWith("안녕하세요"))
+        assertTrue(direct("Hi!").startsWith("안녕하세요"))
+        assertTrue(direct("감사합니다").startsWith("도움이 됐다니"))
+        assertTrue(direct("고마워요 ㅎㅎ").startsWith("도움이 됐다니"))
+        assertTrue(direct("안녕히 계세요").startsWith("이용해 주셔서"))
+        assertTrue(direct("뭐 할 수 있어?").startsWith("저는 ChocoPick"))
+    }
+
+    @Test fun `인사에 요청이 섞이면 요청으로 간다`() {
+        assertTrue(QueryRouter.route("안녕! 선물용 초콜릿 추천해줘") is Route.Rag)
+        val r = QueryRouter.route("고마워 그럼 2번 얼마야?", listOf("choc_kinder_t4_50", "choc_lotte_dream_cacao_82")) as Route.Direct
+        assertTrue(r.text.startsWith("롯데 드림카카오"))
+        assertTrue(QueryRouter.route("오늘 날씨 어때") is Route.Rag) // 범위 밖은 검색 기준값에서 걸러 안내
+    }
+
     @Test fun `상품을 지목한 설명 질문은 그 상품으로 고정`() {
         val r = QueryRouter.route("페레로로쉐 맛 어때?") as Route.Rag
         assertEquals(listOf("choc_ferrero_rocher_t8_heart"), r.pinnedIds)

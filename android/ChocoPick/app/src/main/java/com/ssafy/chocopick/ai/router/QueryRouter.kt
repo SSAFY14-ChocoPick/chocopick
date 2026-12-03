@@ -9,11 +9,18 @@ sealed interface Route {
     /** 정답이 하나인 질문: 코드가 앱 데이터로 바로 답한다 (AI 호출 없음) */
     data class Direct(val text: String) : Route
 
-    /** 추천/설명 질문: RAG 검색 + Gemma */
+    /**
+     * 추천/설명 질문: RAG 검색 + Gemma
+     * @param query      임베딩할 문장 (SQL로 처리한 조건 문구는 뺀 것)
+     * @param original   사용자가 쓴 원래 질문 (Gemma 프롬프트용)
+     * @param generic    "추천해줘", "먹을 만한 거"처럼 특징 없는 막연한 추천 → 유사도 기준값으로 거절하지 않는다
+     */
     data class Rag(
         val query: String,
         val constraints: QueryConstraints,
         val pinnedIds: List<String> = emptyList(),
+        val original: String = query,
+        val generic: Boolean = false,
     ) : Route
 }
 
@@ -33,6 +40,8 @@ object QueryRouter {
     private val MENU = Regex("메뉴|상품목록|뭐팔|뭐있|무슨상품|무슨초콜릿|종류")
     private val RECOMMEND = Regex("추천|골라|어떤|좋은|어울|맛있|선물|뭐가|먹을|괜찮")
     private val REFERENCE = Regex("그거|그것|이거|이것|저거|걔")
+    /** 이것만 남으면 '특징 없는 추천' (원하는 거 추천해줘, 먹을 만한 거 있어?) */
+    private val FILLER = Regex("추천|해\\s*줘|해\\s*주세요|해\\s*줄래|원하는|아무거나|아무|좋은|괜찮은|먹을|만한|있어|있나요|있을까|있는데|뭐가|뭐|거|것|좀|하나|초콜릿|초코|요|[?!.~]")
     private val ORDINAL = listOf(
         Regex("1번|첫번째|첫째") to 0,
         Regex("2번|두번째|둘째") to 1,
@@ -74,11 +83,15 @@ object QueryRouter {
         }
         // 6) 상품이 특정된 설명 질문: "린트 다크 어때?" → 그 상품만 근거로
         if (products.isNotEmpty() && !wantsRecommend) {
-            return Route.Rag(input, constraints, pinnedIds = products.map { it.productId })
+            return Route.Rag(input, constraints, pinnedIds = products.map { it.productId }, original = input)
         }
-        // 7) 나머지: 추천/설명 → RAG
-        return Route.Rag(input, constraints)
+        // 7) 나머지: 추천/설명 → RAG (SQL로 처리한 조건 문구는 임베딩에서 뺀다)
+        val semantic = QueryConstraints.stripHandled(input).ifBlank { input }
+        return Route.Rag(semantic, constraints, original = input, generic = isGeneric(semantic))
     }
+
+    internal fun isGeneric(semanticQuery: String): Boolean =
+        semanticQuery.replace(FILLER, "").replace(Regex("\\s+"), "").length < 2
 
     fun priceText(products: List<Product>): String =
         products.joinToString("\n") { "${it.name} - ${"%,d".format(it.price)}원" }

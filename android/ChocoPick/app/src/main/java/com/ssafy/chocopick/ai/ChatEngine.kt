@@ -42,6 +42,9 @@ object ChatEngine {
     private var dao: ProductDocDao? = null
     private var embedder: Embedder? = null
     private var retriever: Retriever? = null
+    /** 앱 번들 데이터로 첫 인덱스 만들기 (네트워크 안 기다림) */
+    private var indexJob: Deferred<Unit>? = null
+    /** 그다음 Firebase 리뷰로 바뀐 상품만 갱신 */
     private var syncJob: Deferred<RagIndexer.Report>? = null
 
     /** 이어지는 질문("그거 얼마야?", "2번은?")을 위해 직전에 추천한 상품 */
@@ -60,8 +63,11 @@ object ChatEngine {
                 .onSuccess { e ->
                     embedder = e
                     retriever = Retriever(db, e)
-                    // 준비 단계: 앱 데이터 + 리뷰 → 바뀐 상품만 재임베딩 (백그라운드)
-                    syncJob = scope.async { RagIndexer(db, e).sync() }
+                    // 준비 단계 (백그라운드): ① 번들 데이터로 바로 인덱스 ② Firebase 리뷰로 바뀐 상품만 재임베딩
+                    val indexer = RagIndexer(db, e)
+                    val first = scope.async { indexer.ensureIndex() }
+                    indexJob = first
+                    syncJob = scope.async { first.await(); indexer.sync() }
                 }
                 .onFailure { Log.e(TAG, "embedder init fail", it); problems += "검색 모델 없음" }
         }
@@ -86,12 +92,14 @@ object ChatEngine {
         val r = retriever ?: return Reply("추천 기능을 준비하지 못했어요. 가격, 매장, 메뉴는 물어보실 수 있어요.")
         val d = dao ?: return Reply("추천 기능을 준비하지 못했어요.")
 
-        // 첫 실행이라 인덱스가 비어 있으면 동기화가 끝날 때까지 기다린다
+        // 첫 실행이라 인덱스가 비어 있으면 번들 데이터 인덱싱만 기다린다 (Firebase 는 기다리지 않음)
         if (d.count(Embedder.MODEL_VERSION) == 0) {
-            runCatching { syncJob?.await() }.onFailure { Log.e(TAG, "sync fail", it) }
+            runCatching { indexJob?.await() }.onFailure { Log.e(TAG, "index fail", it) }
         }
 
-        val results = r.search(route.query, route.constraints, route.pinnedIds)
+        // 막연한 추천은 필터를 통과한 후보 전부를 받아 평점 순으로 다시 고른다
+        val k = if (route.generic) Int.MAX_VALUE else Retriever.TOP_K
+        val results = r.search(route.query, route.constraints, route.pinnedIds, k)
         if (results.isEmpty()) {
             return Reply(
                 if (!route.constraints.isEmpty) "조건(${route.constraints.describe()})에 맞는 상품이 없어요."
@@ -99,9 +107,17 @@ object ChatEngine {
             )
         }
 
-        // 상품을 직접 지목한 질문은 기준값 없이 그 상품을 쓴다
-        val top = if (route.pinnedIds.isNotEmpty()) results
-                  else results.filter { it.score >= Retriever.MIN_SCORE }
+        val top = when {
+            // 상품을 직접 지목한 질문은 기준값 없이 그 상품을 쓴다
+            route.pinnedIds.isNotEmpty() -> results
+            // "추천해줘"처럼 특징이 없으면 유사도가 낮게 나오는 게 정상 → 거절하지 않고 (필터를 통과한 것 중) 평이 좋은 순
+            route.generic -> results
+                .sortedWith(compareByDescending<ScoredDoc> { it.doc.reviewCount >= 3 }
+                    .thenByDescending { it.doc.avgRating }
+                    .thenByDescending { it.score })
+                .take(Retriever.TOP_K)
+            else -> results.filter { it.score >= Retriever.MIN_SCORE }
+        }
         if (top.isEmpty()) {
             return Reply("관련된 상품을 찾지 못했어요. 매장에 문의해 주세요.")
         }
@@ -109,7 +125,7 @@ object ChatEngine {
         lastRecommendedIds = top.map { it.doc.productId }
 
         val reason = if (Helper.isReady()) {
-            runCatching { PromptBuilder.sanitize(Helper.generate(PromptBuilder.build(route.query, top))) }
+            runCatching { PromptBuilder.sanitize(Helper.generate(PromptBuilder.build(route.original, top))) }
                 .onFailure { Log.e(TAG, "generate fail", it) }
                 .getOrNull()
         } else null
@@ -134,7 +150,9 @@ object ChatEngine {
         scope.async {
             initLock.withLock {
                 syncJob?.cancel()
+                indexJob?.cancel()
                 syncJob = null
+                indexJob = null
                 retriever = null
                 embedder?.close()
                 embedder = null

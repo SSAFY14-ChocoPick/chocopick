@@ -51,6 +51,19 @@ data class QueryConstraints(
             return c
         }
 
+        /**
+         * SQL 필터로 처리한 조건 문구(금액, 견과류 제외)를 임베딩할 문장에서 뺀다.
+         * "5천원 이하로 달지 않은 거" 를 그대로 임베딩하면 '5천원 이하로' 때문에 의미가 흐려져
+         * 정답(제로, 드림카카오)이 기준값 아래로 떨어졌다. 무설탕/카카오는 의미 검색에도 도움이 되어 남긴다.
+         */
+        fun stripHandled(input: String): String =
+            input.replace(AMOUNT, " ")
+                .replace(NO_NUTS, " ")
+                .replace(Regex("\\s+"), " ")
+                .trim()
+                // 조건 문구를 빼고 남은 조사: "5천원 이하로 달지 않은" → "로 달지 않은" → "달지 않은"
+                .replace(Regex("^(으로|로|에서|에|짜리|정도)\\s+"), "")
+
         /** "1만 5천" → 15000, "5천" → 5000, "만" → 10000, "4,990" → 4990 */
         internal fun parseWon(raw: String): Int? {
             val s = raw.replace(",", "").replace(" ", "")

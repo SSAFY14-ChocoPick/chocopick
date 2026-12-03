@@ -33,24 +33,44 @@ class RagIndexer(
 
     data class Report(val total: Int, val reEmbedded: Int, val online: Boolean)
 
-    suspend fun sync(): Report = mutex.withLock {
-        val existing = dao.getHashes().associate { it.productId to it.textHash }
+    /**
+     * 인덱스가 비어 있으면 네트워크를 기다리지 않고 앱에 들어 있는 상품 정보로 먼저 만든다.
+     * (예전엔 Firebase 응답을 최대 15초 기다린 뒤에 만들어서 첫 추천 질문이 20초 걸렸다)
+     */
+    suspend fun ensureIndex(): Unit = mutex.withLock {
+        val existing = currentHashes()
+        if (existing.isNotEmpty()) return
+        val changed = index(ProductCatalog.products, emptyMap(), existing)
+        Log.d(TAG, "bootstrap from bundled data: ${changed}개 임베딩")
+    }
 
-        // ① 받기: 실패하면(오프라인) null
-        val remote = runCatching { fetchRemote() }
-            .onFailure { Log.w(TAG, "동기화 실패, 오프라인으로 처리: ${it.message}") }
-            .getOrNull()
+    /** Firebase 최신 상품 + 리뷰로 바뀐 상품만 다시 임베딩. 오프라인이면 기존 인덱스를 그대로 둔다 */
+    suspend fun sync(): Report {
+        ensureIndex()
+        return mutex.withLock {
+            val existing = currentHashes()
+            val remote = runCatching { fetchRemote() }
+                .onFailure { Log.w(TAG, "동기화 실패, 오프라인으로 처리: ${it.message}") }
+                .getOrNull()
+                ?: return@withLock Report(existing.size, 0, online = false)
 
-        if (remote == null && existing.isNotEmpty()) {
-            // 이미 인덱스가 있으면 그대로 사용 (오프라인이라고 리뷰 없는 문서로 덮어쓰지 않음)
-            return Report(existing.size, 0, online = false)
+            val (products, reviewsById) = remote
+            val changed = index(products, reviewsById, existing)
+            dao.deleteNotIn(products.map { it.productId })
+            Log.d(TAG, "sync done: total=${products.size}, reEmbedded=$changed, online=true")
+            Report(products.size, changed, online = true)
         }
+    }
 
-        // 첫 실행부터 오프라인이면 앱에 들어 있는 상품 정보만으로 만든다
-        val products = remote?.first ?: ProductCatalog.products
-        val reviewsById = remote?.second ?: emptyMap()
+    private suspend fun currentHashes(): Map<String, String> =
+        dao.getHashes().associate { it.productId to it.textHash }
 
-        // ② 문서 만들기 → ③ 바뀐 것만 임베딩
+    /** 문서 만들기 → 문장이 바뀐 상품만 임베딩 → 저장. 다시 임베딩한 개수를 돌려준다 */
+    private suspend fun index(
+        products: List<Product>,
+        reviewsById: Map<String, List<Review>>,
+        existing: Map<String, String>,
+    ): Int {
         val changed = mutableListOf<ProductDocEntity>()
         for (p in products) {
             val draft = ProductDocBuilder.build(p, ProductCatalog.profiles[p.productId], reviewsById[p.productId].orEmpty())
@@ -75,13 +95,8 @@ class RagIndexer(
                 updatedAt = System.currentTimeMillis(),
             )
         }
-
-        // ④ 저장 + 없어진 상품 삭제
         if (changed.isNotEmpty()) dao.upsert(changed)
-        if (products.isNotEmpty()) dao.deleteNotIn(products.map { it.productId })
-
-        Log.d(TAG, "sync done: total=${products.size}, reEmbedded=${changed.size}, online=${remote != null}")
-        Report(products.size, changed.size, online = remote != null)
+        return changed.size
     }
 
     private suspend fun fetchRemote() = withTimeout(15_000) {
